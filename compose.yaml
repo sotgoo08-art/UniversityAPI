@@ -1,4 +1,4 @@
-services:
+﻿services:
   mongodb:
     image: mongo:8
     container_name: university-mongo
@@ -11,13 +11,11 @@ services:
     container_name: university-api
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "5000:5000"
     environment:
-      PORT: 3000
-      MONGODB_URI: mongodb://mongodb:27017/university_api
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRES_IN: 1h
-      CORS_ORIGINS: http://localhost:3001
+      PORT: 5000
+      MONGODB_URI: mongodb://mongodb:27017/university_db
+      JWT_SECRET: ${JWT_SECRET:-change-this-dev-secret}
     depends_on:
       - mongodb
 
