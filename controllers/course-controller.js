@@ -1,4 +1,4 @@
-﻿const makeController = require("./base-controller");
+const makeController = require("./base-controller");
 const { courses, teachers, rooms, departments } = require("../data/data");
 
 const controller = makeController({
@@ -9,6 +9,38 @@ const controller = makeController({
     (!q.credits || c.credits === Number(q.credits)) &&
     (!q.code || c.code === q.code)
 });
+
+function emitCourseUpdate(req, course) {
+  const io = req.app.get("io");
+  if (io && course) {
+    io.to(`course-${course.id}`).emit("courseUpdated", {
+      courseId: course.id,
+      title: course.name,
+      code: course.code,
+      message: "Хичээлийн мэдээлэл шинэчлэгдлээ"
+    });
+  }
+}
+
+const origUpdate = controller.update;
+controller.update = (req, res) => {
+  const origJson = res.json.bind(res);
+  res.json = (data) => {
+    if (res.statusCode < 400) emitCourseUpdate(req, data);
+    return origJson(data);
+  };
+  return origUpdate(req, res);
+};
+
+const origReplace = controller.replace;
+controller.replace = (req, res) => {
+  const origJson = res.json.bind(res);
+  res.json = (data) => {
+    if (res.statusCode < 400) emitCourseUpdate(req, data);
+    return origJson(data);
+  };
+  return origReplace(req, res);
+};
 
 function relation(list, key, label) {
   return (req, res) => {

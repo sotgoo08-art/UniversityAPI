@@ -1,74 +1,45 @@
 require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
-const path = require("path");
-const swaggerUi = require("swagger-ui-express");
-const YAML = require("yamljs");
-
+const http = require("http");
+const { Server } = require("socket.io");
+const app = require("./app");
 const connectDB = require("./config/db");
-const logger = require("./middlewares/logger");
-const { errorHandler } = require("./middlewares/errorHandler");
 
-const app = express();
+const server = http.createServer(app);
 
 const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:3001,http://localhost:3000")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
 
-// Middleware дараалал: CORS -> express.json -> logger -> routes -> /api-docs -> 404 -> errorHandler
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    const err = new Error("CORS policy: origin not allowed");
-    err.statusCode = 403;
-    return callback(err);
-  },
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
-
-app.use(express.json());
-app.use(logger);
-
-app.get("/", (req, res) => {
-  res.json({ message: "University API is running", docs: "/api-docs" });
+const io = new Server(server, {
+  cors: {
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "PATCH"]
+  }
 });
 
-const openapiPath = path.join(__dirname, "swagger", "openapi.yaml");
-const swaggerDocument = YAML.load(openapiPath);
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+io.on("connection", (socket) => {
+  console.log("Socket connected:", socket.id);
 
-app.get("/api/demo-error", (req, res, next) => {
-  const err = new Error("Simulated internal server error");
-  err.statusCode = 500;
-  next(err);
-});
+  socket.on("joinCourse", (courseId) => {
+    socket.join(`course-${courseId}`);
+  });
 
-app.use("/public", require("./routes/public-route"));
-app.use("/auth", require("./routes/auth-route"));
-app.use("/users", require("./routes/users-route"));
-app.use("/students", require("./routes/students-route"));
-app.use("/courses", require("./routes/courses-route"));
-app.use("/departments", require("./routes/departments-route"));
-app.use("/teachers", require("./routes/teachers-route"));
-app.use("/rooms", require("./routes/rooms-route"));
-
-app.use((req, res) => {
-  res.status(404).json({
-    message: `Route not found: ${req.method} ${req.originalUrl}`
+  socket.on("disconnect", () => {
+    console.log("Socket disconnected:", socket.id);
   });
 });
 
-app.use(errorHandler);
+app.set("io", io);
 
 const PORT = process.env.PORT || 3000;
 
-connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
-    console.log(`Swagger UI at http://localhost:${PORT}/api-docs`);
+if (require.main === module) {
+  connectDB().then(() => {
+    server.listen(PORT, () => {
+      console.log(`API + Socket.IO running at http://localhost:${PORT}`);
+    });
   });
-});
+}
+
+module.exports = { server, io };
