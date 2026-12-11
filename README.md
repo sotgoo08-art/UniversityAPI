@@ -17,3 +17,6 @@ Swagger UI: /api-docs
 - POST /auth/register
 - POST /auth/login
 - GET /auth/me
+
+## Student API
+- Student endpoints added and tested.
